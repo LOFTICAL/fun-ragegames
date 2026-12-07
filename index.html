@@ -41,205 +41,205 @@
  const W=canvas.width,H=canvas.height,overlay=document.getElementById('overlay');
  const heightEl=document.getElementById('height');
  const messageEl=document.getElementById('message');
- const world={
-   // Solid platforms and walls. The course winds upward from left to right.
-   solids:[
-    {x:-500,y:500,w:1250,h:180,c:'#526477'},
-    {x:180,y:420,w:180,h:28,c:'#7d8792'},
-    {x:430,y:350,w:160,h:28,c:'#7d8792'},
-    {x:670,y:280,w:170,h:28,c:'#7d8792'},
-    {x:910,y:220,w:150,h:28,c:'#7d8792'},
-    {x:1110,y:155,w:190,h:28,c:'#7d8792'},
-    {x:1380,y:90,w:150,h:28,c:'#7d8792'},
-    {x:1600,y:20,w:220,h:28,c:'#7d8792'},
-    {x:1870,y:-55,w:180,h:28,c:'#7d8792'},
-    {x:2120,y:-130,w:230,h:28,c:'#7d8792'},
-    {x:2400,y:-210,w:190,h:28,c:'#7d8792'},
-    {x:2660,y:-290,w:260,h:28,c:'#7d8792'},
-    {x:2960,y:-380,w:220,h:28,c:'#7d8792'},
-    {x:3250,y:-470,w:250,h:28,c:'#7d8792'},
-    {x:3560,y:-560,w:260,h:28,c:'#7d8792'},
-    {x:3890,y:-650,w:260,h:28,c:'#7d8792'},
-    {x:4210,y:-740,w:300,h:28,c:'#7d8792'},
-    // Tall obstacles
-    {x:370,y:270,w:34,h:100,c:'#38485e'},
-    {x:850,y:135,w:34,h:145,c:'#38485e'},
-    {x:1290,y:25,w:34,h:130,c:'#38485e'},
-    {x:1810,y:-110,w:34,h:130,c:'#38485e'},
-    {x:2320,y:-285,w:34,h:75,c:'#38485e'},
-    {x:2880,y:-455,w:34,h:75,c:'#38485e'},
-    {x:3500,y:-640,w:34,h:80,c:'#38485e'}
-   ]
- };
- let player,camY,camX,mouse,holding,started,won,bestHeight;
- const PLAYER_RADIUS=24, HAMMER_RADIUS=13, HAMMER_REACH=145;
- const STEP=1/120;
- const reset=()=>{
-   player={x:70,y:455,vx:0,vy:0,r:PLAYER_RADIUS};
-   camX=0;camY=0;mouse={x:500,y:280};holding=false;won=false;bestHeight=0;
-   heightEl.textContent='Height: 0 m';
-   messageEl.textContent='Aim at a surface · Hold click and drag the hammer to push or pull · Release to launch';
- };
+ const world={solids:[
+  {x:-500,y:500,w:1250,h:180,c:'#526477'},
+  {x:180,y:420,w:180,h:28,c:'#7d8792'},
+  {x:430,y:350,w:160,h:28,c:'#7d8792'},
+  {x:670,y:280,w:170,h:28,c:'#7d8792'},
+  {x:910,y:220,w:150,h:28,c:'#7d8792'},
+  {x:1110,y:155,w:190,h:28,c:'#7d8792'},
+  {x:1380,y:90,w:150,h:28,c:'#7d8792'},
+  {x:1600,y:20,w:220,h:28,c:'#7d8792'},
+  {x:1870,y:-55,w:180,h:28,c:'#7d8792'},
+  {x:2120,y:-130,w:230,h:28,c:'#7d8792'},
+  {x:2400,y:-210,w:190,h:28,c:'#7d8792'},
+  {x:2660,y:-290,w:260,h:28,c:'#7d8792'},
+  {x:2960,y:-380,w:220,h:28,c:'#7d8792'},
+  {x:3250,y:-470,w:250,h:28,c:'#7d8792'},
+  {x:3560,y:-560,w:260,h:28,c:'#7d8792'},
+  {x:3890,y:-650,w:260,h:28,c:'#7d8792'},
+  {x:4210,y:-740,w:300,h:28,c:'#7d8792'},
+  {x:370,y:270,w:34,h:100,c:'#38485e'},
+  {x:850,y:135,w:34,h:145,c:'#38485e'},
+  {x:1290,y:25,w:34,h:130,c:'#38485e'},
+  {x:1810,y:-110,w:34,h:130,c:'#38485e'},
+  {x:2320,y:-285,w:34,h:75,c:'#38485e'},
+  {x:2880,y:-455,w:34,h:75,c:'#38485e'},
+  {x:3500,y:-640,w:34,h:80,c:'#38485e'}
+ ]};
+ let player,camY,camX,mouse,holding,started=false,won=false,bestHeight=0;
+ let lastAimPoint=null,hammerAimVelocity={x:0,y:0};
+ const PLAYER_RADIUS=24,HAMMER_RADIUS=13,HAMMER_REACH=145,STEP=1/120;
+ function reset(){
+  player={x:70,y:455,vx:0,vy:0,r:PLAYER_RADIUS};
+  camX=0;camY=0;mouse={x:500,y:280};holding=false;won=false;bestHeight=0;
+  lastAimPoint=null;hammerAimVelocity={x:0,y:0};
+  heightEl.textContent='Height: 0 m';
+  messageEl.textContent='Aim at a surface · Hold click and drag the hammer to push or pull · Release to launch';
+ }
  reset();
- function screenToWorld(x,y){return {x:x+camX,y:y+camY};}
+ function screenToWorld(x,y){return{x:x+camX,y:y+camY};}
  function pointer(e){
-   const r=canvas.getBoundingClientRect();
-   mouse={x:(e.clientX-r.left)*W/r.width,y:(e.clientY-r.top)*H/r.height};
+  const r=canvas.getBoundingClientRect();
+  mouse={x:(e.clientX-r.left)*W/r.width,y:(e.clientY-r.top)*H/r.height};
  }
  canvas.addEventListener('pointerdown',e=>{
-   pointer(e);holding=true;canvas.setPointerCapture(e.pointerId);
+  pointer(e);holding=true;canvas.setPointerCapture(e.pointerId);
+  lastAimPoint=hammerPose().desired;hammerAimVelocity={x:0,y:0};
  });
  canvas.addEventListener('pointermove',pointer);
- // Releasing only stops applying hammer pressure. Pointer motion is never converted into a launch impulse.
- canvas.addEventListener('pointerup',()=>{holding=false;});
- canvas.addEventListener('pointercancel',()=>{holding=false;});
+ canvas.addEventListener('pointerup',e=>{
+  pointer(e);
+  if(holding){
+   const hammer=hammerPose();
+   if(hammer.contact){
+    // Convert only a controlled flick into a launch, and only when it drove into a surface.
+    const into=hammerAimVelocity.x*hammer.contact.nx+hammerAimVelocity.y*hammer.contact.ny;
+    if(into < -80){
+     const impulse=Math.min(360,(-into-80)*0.32);
+     player.vx+=hammer.contact.nx*impulse;
+     player.vy+=hammer.contact.ny*impulse;
+    }
+   }
+  }
+  holding=false;lastAimPoint=null;hammerAimVelocity={x:0,y:0};
+ });
+ canvas.addEventListener('pointercancel',()=>{holding=false;lastAimPoint=null;hammerAimVelocity={x:0,y:0};});
  document.getElementById('start').onclick=()=>{reset();started=true;overlay.classList.add('hidden')};
  document.addEventListener('keydown',e=>{
-   if(e.key.toLowerCase()==='r'){reset();overlay.classList.add('hidden');started=true;}
+  if(e.key.toLowerCase()==='r'){reset();started=true;overlay.classList.add('hidden')}
  });
  function closestPoint(px,py,rect){
-   return {x:Math.max(rect.x,Math.min(px,rect.x+rect.w)),y:Math.max(rect.y,Math.min(py,rect.y+rect.h))};
+  return{x:Math.max(rect.x,Math.min(px,rect.x+rect.w)),y:Math.max(rect.y,Math.min(py,rect.y+rect.h))};
  }
- // Circle-vs-rectangle contact, including the case where the circle center is inside a solid.
  function circleRectContact(x,y,r,rect){
-   const q=closestPoint(x,y,rect),dx=x-q.x,dy=y-q.y,dist=Math.hypot(dx,dy);
-   if(dist>0.0001){
-     if(dist>=r)return null;
-     return {nx:dx/dist,ny:dy/dist,depth:r-dist};
-   }
-   const edges=[
-     {d:x-rect.x,nx:-1,ny:0},
-     {d:rect.x+rect.w-x,nx:1,ny:0},
-     {d:y-rect.y,nx:0,ny:-1},
-     {d:rect.y+rect.h-y,nx:0,ny:1}
-   ];
-   let edge=edges[0];for(const candidate of edges)if(candidate.d<edge.d)edge=candidate;
-   return {nx:edge.nx,ny:edge.ny,depth:r+edge.d};
+  const q=closestPoint(x,y,rect),dx=x-q.x,dy=y-q.y,dist=Math.hypot(dx,dy);
+  if(dist>0.0001){
+   if(dist>=r)return null;
+   return{nx:dx/dist,ny:dy/dist,depth:r-dist};
+  }
+  const edges=[
+   {d:x-rect.x,nx:-1,ny:0},{d:rect.x+rect.w-x,nx:1,ny:0},
+   {d:y-rect.y,nx:0,ny:-1},{d:rect.y+rect.h-y,nx:0,ny:1}
+  ];
+  let edge=edges[0];for(const candidate of edges)if(candidate.d<edge.d)edge=candidate;
+  return{nx:edge.nx,ny:edge.ny,depth:r+edge.d};
  }
  function hammerPose(){
-   const target=screenToWorld(mouse.x,mouse.y);
-   let dx=target.x-player.x,dy=target.y-player.y,len=Math.hypot(dx,dy)||1;
-   const distance=Math.min(HAMMER_REACH,len),ux=dx/len,uy=dy/len;
-   const desired={x:player.x+ux*distance,y:player.y+uy*distance};
-   // Sweep the head out from the player and stop at the first solid it touches.
-   const steps=Math.max(1,Math.ceil(distance/4));
-   let last=0,hit=null;
-   for(let i=1;i<=steps;i++){
-     const t=distance*i/steps,x=player.x+ux*t,y=player.y+uy*t;
-     for(const s of world.solids){
-       const contact=circleRectContact(x,y,HAMMER_RADIUS,s);
-       if(contact){hit={t,contact,solid:s};break;}
-     }
-     if(hit)break;
-     last=t;
+  const target=screenToWorld(mouse.x,mouse.y);
+  let dx=target.x-player.x,dy=target.y-player.y,len=Math.hypot(dx,dy)||1;
+  const distance=Math.min(HAMMER_REACH,len),ux=dx/len,uy=dy/len;
+  const desired={x:player.x+ux*distance,y:player.y+uy*distance};
+  const steps=Math.max(1,Math.ceil(distance/4));
+  let last=0,hit=null;
+  for(let i=1;i<=steps;i++){
+   const t=distance*i/steps,x=player.x+ux*t,y=player.y+uy*t;
+   for(const s of world.solids){
+    const contact=circleRectContact(x,y,HAMMER_RADIUS,s);
+    if(contact){hit={t,contact};break}
    }
-   if(!hit)return {x:desired.x,y:desired.y,desired,contact:null};
-   // Refine the first-contact point so the hammer does not visibly sink into a surface.
-   let low=last,high=hit.t,contact=hit.contact;
-   for(let i=0;i<9;i++){
-     const mid=(low+high)*0.5,x=player.x+ux*mid,y=player.y+uy*mid;
-     let found=null;
-     for(const s of world.solids){const c=circleRectContact(x,y,HAMMER_RADIUS,s);if(c){found=c;break;}}
-     if(found){high=mid;contact=found}else low=mid;
-   }
-   const t=Math.max(0,low),x=player.x+ux*t,y=player.y+uy*t;
-   // Re-evaluate the normal at the final point; the fallback remains stable at corners.
-   let finalContact=null;
-   for(const s of world.solids){const c=circleRectContact(x,y,HAMMER_RADIUS+0.15,s);if(c){finalContact=c;break;}}
-   return {x,y,desired,contact:finalContact||contact};
+   if(hit)break;
+   last=t;
+  }
+  if(!hit)return{x:desired.x,y:desired.y,desired,contact:null};
+  let low=last,high=hit.t,contact=hit.contact;
+  for(let i=0;i<9;i++){
+   const mid=(low+high)*.5,x=player.x+ux*mid,y=player.y+uy*mid;
+   let found=null;
+   for(const s of world.solids){const c=circleRectContact(x,y,HAMMER_RADIUS,s);if(c){found=c;break}}
+   if(found){high=mid;contact=found}else low=mid;
+  }
+  const t=Math.max(0,low),x=player.x+ux*t,y=player.y+uy*t;
+  let finalContact=null;
+  for(const s of world.solids){const c=circleRectContact(x,y,HAMMER_RADIUS+.15,s);if(c){finalContact=c;break}}
+  return{x,y,desired,contact:finalContact||contact};
  }
  function removeInwardVelocity(contact){
-   const into=player.vx*contact.nx+player.vy*contact.ny;
-   if(into<0){player.vx-=contact.nx*into;player.vy-=contact.ny*into;}
+  const into=player.vx*contact.nx+player.vy*contact.ny;
+  if(into<0){player.vx-=contact.nx*into;player.vy-=contact.ny*into}
  }
- function resolvePlayer(axis){
-   for(let pass=0;pass<4;pass++){
-     let touched=false;
-     for(const s of world.solids){
-       const c=circleRectContact(player.x,player.y,player.r,s);
-       if(!c)continue;
-       player.x+=c.nx*(c.depth+0.01);player.y+=c.ny*(c.depth+0.01);
-       removeInwardVelocity(c);touched=true;
-     }
-     if(!touched)break;
+ function resolvePlayer(){
+  for(let pass=0;pass<4;pass++){
+   let touched=false;
+   for(const s of world.solids){
+    const c=circleRectContact(player.x,player.y,player.r,s);
+    if(!c)continue;
+    player.x+=c.nx*(c.depth+.01);player.y+=c.ny*(c.depth+.01);
+    removeInwardVelocity(c);touched=true;
    }
+   if(!touched)break;
+  }
  }
  function movePlayer(dt){
-   // Small swept substeps prevent fast falls or launches tunneling through thin platforms.
-   const maxMove=Math.max(Math.abs(player.vx*dt),Math.abs(player.vy*dt));
-   const steps=Math.min(80,Math.max(1,Math.ceil(maxMove/6)));
-   const sx=player.vx*dt/steps,sy=player.vy*dt/steps;
-   for(let i=0;i<steps;i++){
-     player.x+=sx;resolvePlayer('x');
-     player.y+=sy;resolvePlayer('y');
-   }
+  const maxMove=Math.max(Math.abs(player.vx*dt),Math.abs(player.vy*dt));
+  const steps=Math.min(80,Math.max(1,Math.ceil(maxMove/6)));
+  const sx=player.vx*dt/steps,sy=player.vy*dt/steps;
+  for(let i=0;i<steps;i++){player.x+=sx;resolvePlayer();player.y+=sy;resolvePlayer()}
  }
  function update(dt){
-   if(!started||won)return;
-   // Gravity and gentle drag are time-based, so the game behaves consistently across frame rates.
-   player.vy=Math.min(1100,player.vy+1450*dt);
-   player.vx*=Math.pow(0.998,dt*60);
-
-   const hammer=hammerPose();
-   if(holding&&hammer.contact){
-     // Aiming past a blocked hammer head creates a bounded, steady reaction force on the player.
-     // The contact normal points out of the surface, so it pushes the player away from the obstacle.
-     const intoSurface=Math.max(0,-((hammer.desired.x-hammer.x)*hammer.contact.nx+(hammer.desired.y-hammer.y)*hammer.contact.ny));
-     const force=Math.min(1500,intoSurface*18);
-     player.vx+=hammer.contact.nx*force*dt;
-     player.vy+=hammer.contact.ny*force*dt;
+  if(!started||won)return;
+  player.vy=Math.min(1100,player.vy+1450*dt);
+  player.vx*=Math.pow(.998,dt*60);
+  const hammer=hammerPose();
+  if(holding){
+   if(lastAimPoint){
+    let vx=(hammer.desired.x-lastAimPoint.x)/dt;
+    let vy=(hammer.desired.y-lastAimPoint.y)/dt;
+    const speed=Math.hypot(vx,vy);
+    if(speed>1000){vx*=1000/speed;vy*=1000/speed}
+    hammerAimVelocity={x:vx,y:vy};
    }
-   const speed=Math.hypot(player.vx,player.vy);
-   if(speed>1100){player.vx*=1100/speed;player.vy*=1100/speed;}
-
-   movePlayer(dt);
-   if(player.x< -300){player.x=-300;player.vx=Math.max(0,player.vx)*0.2;}
-   const climbed=Math.max(0,Math.floor((455-player.y)/10));
-   bestHeight=Math.max(bestHeight,climbed);
-   heightEl.textContent='Height: '+bestHeight+' m';
-   const follow=1-Math.exp(-5*dt);
-   camY+=(player.y-280-camY)*follow;
-   camX+=(player.x-390-camX)*follow;
-   if(player.y < -790){won=true;messageEl.textContent='You reached the summit! Press R to climb again.';}
-   if(player.y>900)reset();
+   lastAimPoint=hammer.desired;
+  }
+  if(holding&&hammer.contact){
+   const intoSurface=Math.max(0,-((hammer.desired.x-hammer.x)*hammer.contact.nx+(hammer.desired.y-hammer.y)*hammer.contact.ny));
+   const force=Math.min(1500,intoSurface*18);
+   player.vx+=hammer.contact.nx*force*dt;
+   player.vy+=hammer.contact.ny*force*dt;
+  }
+  const speed=Math.hypot(player.vx,player.vy);
+  if(speed>1100){player.vx*=1100/speed;player.vy*=1100/speed}
+  movePlayer(dt);
+  if(player.x< -300){player.x=-300;player.vx=Math.max(0,player.vx)*.2}
+  const climbed=Math.max(0,Math.floor((455-player.y)/10));
+  bestHeight=Math.max(bestHeight,climbed);
+  heightEl.textContent='Height: '+bestHeight+' m';
+  const follow=1-Math.exp(-5*dt);
+  camY+=(player.y-280-camY)*follow;
+  camX+=(player.x-390-camX)*follow;
+  if(player.y < -790){won=true;messageEl.textContent='You reached the summit! Press R to climb again.'}
+  if(player.y>900)reset();
  }
  function draw(){
-   ctx.clearRect(0,0,W,H);
-   const sky=ctx.createLinearGradient(0,0,0,H);sky.addColorStop(0,'#182235');sky.addColorStop(1,'#293c52');ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);
-   // Distant mountain silhouettes
-   ctx.save();ctx.translate(-camX*.18,-camY*.12);
-   ctx.fillStyle='#24364a';ctx.beginPath();ctx.moveTo(-500,480);for(let x=-500;x<5500;x+=300){ctx.lineTo(x+150,180+Math.sin(x*.004)*80);ctx.lineTo(x+300,480)}ctx.lineTo(5500,900);ctx.closePath();ctx.fill();ctx.restore();
-   ctx.save();ctx.translate(-camX,-camY);
-   for(const s of world.solids){
-     ctx.fillStyle=s.c;ctx.fillRect(s.x,s.y,s.w,s.h);
-     ctx.fillStyle='#aab5c0';ctx.fillRect(s.x,s.y,s.w,5);
-     ctx.fillStyle='#0003';ctx.fillRect(s.x,s.y+s.h-5,s.w,5);
-   }
-   // Goal flag
-   ctx.fillStyle='#f4b942';ctx.fillRect(4390,-840,8,100);
-   ctx.fillStyle='#f06d5e';ctx.beginPath();ctx.moveTo(4398,-840);ctx.lineTo(4470,-820);ctx.lineTo(4398,-800);ctx.closePath();ctx.fill();
-   // Player's little pot
-   ctx.fillStyle='#e1a44a';ctx.beginPath();ctx.ellipse(player.x,player.y+12,25,18,0,0,Math.PI*2);ctx.fill();
-   ctx.fillStyle='#f4c36b';ctx.beginPath();ctx.ellipse(player.x,player.y+3,23,13,0,0,Math.PI*2);ctx.fill();
-   ctx.fillStyle='#5a3428';ctx.beginPath();ctx.ellipse(player.x,player.y-2,17,8,0,0,Math.PI*2);ctx.fill();
-   ctx.fillStyle='#f4f1e8';ctx.beginPath();ctx.arc(player.x-7,player.y-9,3,0,Math.PI*2);ctx.arc(player.x+7,player.y-9,3,0,Math.PI*2);ctx.fill();
-   ctx.fillStyle='#182235';ctx.beginPath();ctx.arc(player.x-7,player.y-9,1.3,0,Math.PI*2);ctx.arc(player.x+7,player.y-9,1.3,0,Math.PI*2);ctx.fill();
-   // Hammer handle and head stop at their first platform contact.
-   const hammer=hammerPose();
-   ctx.lineCap='round';ctx.strokeStyle='#d9dce2';ctx.lineWidth=8;ctx.beginPath();ctx.moveTo(player.x,player.y);ctx.lineTo(hammer.x,hammer.y);ctx.stroke();
-   ctx.fillStyle=holding?'#ffdc78':'#f4b942';ctx.beginPath();ctx.arc(hammer.x,hammer.y,14,0,Math.PI*2);ctx.fill();
-   ctx.strokeStyle='#182235';ctx.lineWidth=3;ctx.beginPath();ctx.arc(hammer.x,hammer.y,7,0,Math.PI*2);ctx.stroke();
-   ctx.restore();
-   // Subtle aiming reticle
-   ctx.strokeStyle='#ffffff75';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(mouse.x,mouse.y,8,0,Math.PI*2);ctx.moveTo(mouse.x-13,mouse.y);ctx.lineTo(mouse.x+13,mouse.y);ctx.moveTo(mouse.x,mouse.y-13);ctx.lineTo(mouse.x,mouse.y+13);ctx.stroke();
-   if(won){ctx.fillStyle='#fff';ctx.font='bold 34px system-ui';ctx.textAlign='center';ctx.fillText('SUMMIT REACHED!',W/2,H/2);}
+  ctx.clearRect(0,0,W,H);
+  const sky=ctx.createLinearGradient(0,0,0,H);sky.addColorStop(0,'#182235');sky.addColorStop(1,'#293c52');ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);
+  ctx.save();ctx.translate(-camX*.18,-camY*.12);
+  ctx.fillStyle='#24364a';ctx.beginPath();ctx.moveTo(-500,480);
+  for(let x=-500;x<5500;x+=300){ctx.lineTo(x+150,180+Math.sin(x*.004)*80);ctx.lineTo(x+300,480)}
+  ctx.lineTo(5500,900);ctx.closePath();ctx.fill();ctx.restore();
+  ctx.save();ctx.translate(-camX,-camY);
+  for(const s of world.solids){ctx.fillStyle=s.c;ctx.fillRect(s.x,s.y,s.w,s.h);ctx.fillStyle='#aab5c0';ctx.fillRect(s.x,s.y,s.w,5);ctx.fillStyle='#0003';ctx.fillRect(s.x,s.y+s.h-5,s.w,5)}
+  ctx.fillStyle='#f4b942';ctx.fillRect(4390,-840,8,100);
+  ctx.fillStyle='#f06d5e';ctx.beginPath();ctx.moveTo(4398,-840);ctx.lineTo(4470,-820);ctx.lineTo(4398,-800);ctx.closePath();ctx.fill();
+  ctx.fillStyle='#e1a44a';ctx.beginPath();ctx.ellipse(player.x,player.y+12,25,18,0,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='#f4c36b';ctx.beginPath();ctx.ellipse(player.x,player.y+3,23,13,0,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='#5a3428';ctx.beginPath();ctx.ellipse(player.x,player.y-2,17,8,0,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='#f4f1e8';ctx.beginPath();ctx.arc(player.x-7,player.y-9,3,0,Math.PI*2);ctx.arc(player.x+7,player.y-9,3,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='#182235';ctx.beginPath();ctx.arc(player.x-7,player.y-9,1.3,0,Math.PI*2);ctx.arc(player.x+7,player.y-9,1.3,0,Math.PI*2);ctx.fill();
+  const hammer=hammerPose();
+  ctx.lineCap='round';ctx.strokeStyle='#d9dce2';ctx.lineWidth=8;ctx.beginPath();ctx.moveTo(player.x,player.y);ctx.lineTo(hammer.x,hammer.y);ctx.stroke();
+  ctx.fillStyle=holding?'#ffdc78':'#f4b942';ctx.beginPath();ctx.arc(hammer.x,hammer.y,14,0,Math.PI*2);ctx.fill();
+  ctx.strokeStyle='#182235';ctx.lineWidth=3;ctx.beginPath();ctx.arc(hammer.x,hammer.y,7,0,Math.PI*2);ctx.stroke();
+  ctx.restore();
+  ctx.strokeStyle='#ffffff75';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(mouse.x,mouse.y,8,0,Math.PI*2);ctx.moveTo(mouse.x-13,mouse.y);ctx.lineTo(mouse.x+13,mouse.y);ctx.moveTo(mouse.x,mouse.y-13);ctx.lineTo(mouse.x,mouse.y+13);ctx.stroke();
+  if(won){ctx.fillStyle='#fff';ctx.font='bold 34px system-ui';ctx.textAlign='center';ctx.fillText('SUMMIT REACHED!',W/2,H/2)}
  }
  let lastTime=0,accumulator=0;
  function loop(timestamp){
-   if(!lastTime)lastTime=timestamp;
-   accumulator+=Math.min((timestamp-lastTime)/1000,0.05);lastTime=timestamp;
-   while(accumulator>=STEP){update(STEP);accumulator-=STEP;}
-   draw();requestAnimationFrame(loop);
+  if(!lastTime)lastTime=timestamp;
+  accumulator+=Math.min((timestamp-lastTime)/1000,.05);lastTime=timestamp;
+  while(accumulator>=STEP){update(STEP);accumulator-=STEP}
+  draw();requestAnimationFrame(loop);
  }
  requestAnimationFrame(loop);
 })();
